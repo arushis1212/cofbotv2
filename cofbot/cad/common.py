@@ -8,6 +8,7 @@ import cadquery as cq
 
 CLEAR_M3, TAP_M3 = 3.4, 2.8  # M3 screws cut their own thread in 2.8 mm holes
 CLEAR_M4, TAP_M4 = 4.5, 3.6
+CELL_HOLE, CELL_HEAD = 5.5, 9.8  # load-cell screws: some bars are M4, some M5, so fit either (washer under M4)
 CORNERS = tuple((x, y) for x in (-40.0, 40.0) for y in (100.0, 140.0))
 
 

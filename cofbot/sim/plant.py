@@ -14,7 +14,7 @@ import numpy as np
 from cofbot.sim import hydraulics
 from cofbot.sim import kinematics as k
 from cofbot.sim.extraction import BedConfig, BrewBed
-from cofbot.sim.firmware import FAULTS, STATES, Controller, Inputs, PlugLease, Settings
+from cofbot.sim.firmware import FAULTS, PROMPTS, STATES, Controller, Inputs, PlugLease, Settings
 from cofbot.sim.thermal import AMBIENT, Kettle, boiling_point, tube_outlet_temp, tube_ua_per_m
 from cofbot.spec import load_spec
 
@@ -81,7 +81,7 @@ class Plant:
         self.sc, self.rng = sc, np.random.default_rng(sc.seed)
         self.arm, spec = k.Arm.from_spec(), load_spec()
         self.purge = np.array(spec["arm"]["purge_xy"])
-        self.us_per_rad = (spec["arm"]["servo_us_max"] - spec["arm"]["servo_us_min"]) / math.radians(spec["arm"]["servo_deg_range"])
+        self.us_per_rad = spec["arm"]["servo_direction"] * (spec["arm"]["servo_us_max"] - spec["arm"]["servo_us_min"]) / math.radians(spec["arm"]["servo_deg_range"])
         from scripts.gen_config import joint_centers
 
         self.centers = joint_centers()
@@ -104,6 +104,14 @@ class Plant:
     @property
     def plug_on(self) -> bool:
         return self.lease_left > 0
+
+    def person(self, out) -> bool:
+        """What a person does this tick; returns True when they press the button."""
+        return False
+
+    def drop_outputs(self, out) -> None:
+        """A dead controller: pull-downs switch every motor off."""
+        out.pump = out.grinder = out.whisk = 0.0
 
     def nozzle(self) -> np.ndarray:
         if self.sc.arm_stuck_over_bed:
@@ -206,7 +214,7 @@ class Plant:
         self.reading = [bed * sc.scale_gain[0] + self.drift[0] * self.t + noise[0],
                         cup * sc.scale_gain[1] + self.drift[1] * self.t + noise[1]]
 
-    def inputs(self, ms: int, start: bool, stop: bool) -> Inputs:
+    def inputs(self, ms: int, start: bool, stop: bool, press: bool = False) -> Inputs:
         sc, t = self.sc, self.t
         probe_ok = t < sc.probe_fails_at
         if t >= sc.probe_stuck_at:
@@ -214,27 +222,31 @@ class Plant:
         return Inputs(ms=ms, bed_g=self.reading[0], cup_g=self.reading[1], water_c=(self.probe if self.stuck is None else self.stuck) + sc.probe_offset_c if probe_ok else -127.0,
                       plug_w=sc.kettle_watts if self.plug_on and self.latched else 0.0, grind_a=self.amps, bed_ok=int(t < sc.scale_fails_at),
                       cup_ok=1, water_ok=int(probe_ok), plug_ok=int(t < sc.wifi_lost_at), plug_on=int(self.plug_on),
-                      lid_closed=int(not sc.lid_open), start=int(start), stop=int(stop))
+                      lid_closed=int(not sc.lid_open), start=int(start), stop=int(stop), next=int(press))
 
 
 def run(sc: Scenario = Scenario(), limit_s: float = 1500.0, after_s: float = 40.0, trace: bool = False,
-        ctl: Controller | None = None) -> dict:
+        ctl: Controller | None = None, plant: Plant | None = None) -> dict:
     """Brew once. Keeps simulating `after_s` past the end to prove it stays safe."""
     ctl = ctl or Controller(Settings(*sc.settings) if sc.settings else None)
-    plug, plant = PlugLease(), Plant(sc)
+    plug, plant = PlugLease(), plant or Plant(sc)
+    press, prompts = False, []
     log, durations = Trace(), dict.fromkeys(STATES, 0.0)
     out, max_kettle, heat_after, end, state = None, 0.0, 0.0, None, "idle"
     for n in range(int(limit_s / DT)):
         t = n * DT
         if t < sc.mcu_dies_at:
             ms = (sc.clock_start_ms + round(n * DT * 1000)) % 2**32
-            out = ctl.step(plant.inputs(ms, start=n == 20, stop=abs(t - sc.stop_at) < DT / 2))
+            out = ctl.step(plant.inputs(ms, start=n == 20, stop=abs(t - sc.stop_at) < DT / 2, press=press))
             action = plug.update(ms, bool(out.heat), plant.plug_on and t < sc.wifi_lost_at)
         else:
             action = 0
-            out.pump = out.grinder = 0.0  # drivers have pull-downs, so a dead MCU means motors off
+            plant.drop_outputs(out)
         state = STATES[out.state]
         plant.step(out, action)
+        press = plant.person(out)
+        if PROMPTS[out.prompt] != (prompts[-1] if prompts else "none"):
+            prompts.append(PROMPTS[out.prompt])
         durations[state] += DT
         if sc.cup_removed_at_state == state and durations[state] > 3:
             plant.cup_present = False
@@ -259,4 +271,5 @@ def run(sc: Scenario = Scenario(), limit_s: float = 1500.0, after_s: float = 40.
             "water_mean_c": plant.bed_heat / plant.bed_in if plant.bed_in else math.nan,
             "cup_g": plant.cup_liquid, "max_kettle_c": max_kettle, "plug_on_after_end_s": heat_after, "plug_on": plant.plug_on,
             "pump_after": out.pump, "grinder_after": out.grinder, "slow_drain": bool(out.slow_drain), "latched": plant.latched,
+            "prompts": [p for p in prompts if p != "none"],
             **brew, **({"trace": log} if trace else {})}

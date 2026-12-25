@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import sys
+from concurrent.futures import ProcessPoolExecutor
 
 from cofbot.cad import arm, assembly, bought, grinder
 from cofbot.spec import load_spec, save_result
@@ -13,7 +14,9 @@ POSES = {"center": (0.0, 0.0), "left": (-32.0, 0.0), "right": (32.0, 0.0), "fron
          "transit": (-55.0, 8.0), "purge": tuple(SPEC["arm"]["purge_xy"])}
 # Pairs designed to touch or thread together; small overlaps there are intended.
 CONTACT = {frozenset(p) for p in (("servo_left", "proximal_left"), ("servo_right", "proximal_right"),
-                                  ("motor", "coupling"), ("motor", "motor_bridge"))}
+                                  ("motor", "coupling"), ("motor", "motor_bridge"),
+                                  ("jar_lid", "jar"))}
+ICED = {"riser", "milk_bracket", "whisk_collar", "jar", "bottle", "servo_valve", "jar_lid", "frother", "steel_funnel"}
 LIMIT = 1.0  # mm3
 
 
@@ -25,28 +28,47 @@ def overlap(a, b) -> float:
     return sum(s.Volume() for s in a.intersect(b).vals() if hasattr(s, "Volume"))
 
 
-def clashes() -> list[tuple[str, str, str, float]]:
-    fixed = {**assembly.static_parts(True), **bought.core(), **bought.grinder_kit()}
+def clash_pairs(pose: str, pairs) -> list[tuple[str, str, str, float]]:
     found = []
-    for (na, a), (nb, b) in itertools.combinations(fixed.items(), 2):
+    for (na, a), (nb, b) in pairs:
+        if frozenset((na, nb)) in CONTACT:
+            continue
         v = overlap(a, b)
-        if v > LIMIT and frozenset((na, nb)) not in CONTACT:
-            found.append(("static", na, nb, round(v, 1)))
+        if v > LIMIT:
+            found.append((pose, na, nb, round(v, 1)))
+    return found
+
+
+def standard_clashes() -> list[tuple[str, str, str, float]]:
+    """Machine with the grinder: every pose of the arm and shutter."""
+    fixed = {**assembly.static_parts(True), **bought.core(), **bought.grinder_kit()}
+    found = clash_pairs("static", itertools.combinations(fixed.items(), 2))
     for pose, xy in POSES.items():
         links = arm.links_at(xy)
-        pairs = itertools.chain(itertools.product(links.items(), fixed.items()), itertools.combinations(links.items(), 2))
-        for (na, a), (nb, b) in pairs:
-            v = overlap(a, b)
-            if v > LIMIT and frozenset((na, nb)) not in CONTACT:
-                found.append((pose, na, nb, round(v, 1)))
+        found += clash_pairs(pose, itertools.chain(itertools.product(links.items(), fixed.items()), itertools.combinations(links.items(), 2)))
     px, py = grinder.SHUTTER_PIVOT
-    for deg in range(0, 101, 20):  # shutter swing, with the arm parked as the firmware requires
+    others = {k: v for k, v in {**fixed, **arm.links_at(POSES["purge"])}.items() if k != "shutter"}
+    for deg in range(0, 101, 20):  # opens anticlockwise seen from above; the firmware's pulses must match
         flap = grinder.shutter().solid.rotate((px, py, 0), (px, py, 1), deg)
-        others = {k: v for k, v in {**fixed, **arm.links_at(POSES["purge"])}.items() if k != "shutter"}
-        for name, solid in others.items():
-            v = overlap(flap, solid)
-            if v > LIMIT:
-                found.append((f"shutter {deg} deg", "shutter", name, round(v, 1)))
+        found += clash_pairs(f"shutter {deg} deg", itertools.product([("shutter", flap)], others.items()))
+    return found
+
+
+def iced_clashes() -> list[tuple[str, str, str, float]]:
+    """Machine with grinder, riser and milk bracket: coffee setup, then matcha setup."""
+    found = []
+    for whisk in (False, True):
+        drop = {"cup", "dripper"} if whisk else {"cup"}
+        upper = {**bought.core(), **bought.grinder_kit()}
+        solids = {k: assembly.raised("pump_cradle" if k in ("pump", "cell_cup") else k, v) for k, v in upper.items() if k not in drop}
+        fixed = {**assembly.iced_parts(True, whisk), **solids, **bought.iced_kit(whisk)}
+        kit = {k: v for k, v in fixed.items() if k in ICED}
+        rest = {k: v for k, v in fixed.items() if k not in ICED}
+        label = "matcha" if whisk else "latte"
+        found += clash_pairs(label, itertools.chain(itertools.combinations(kit.items(), 2), itertools.product(kit.items(), rest.items())))
+        for pose, xy in {**POSES, "funnel": tuple(SPEC["iced"]["funnel_xy"])}.items():
+            links = {k: assembly.raised(k, v) for k, v in arm.links_at(xy).items()}
+            found += clash_pairs(f"{label} {pose}", itertools.product(links.items(), kit.items()))
     return found
 
 
@@ -62,10 +84,12 @@ def printability() -> list[dict]:
 
 
 def main() -> int:
-    rows, bad = printability(), clashes()
+    with ProcessPoolExecutor(max_workers=2) as pool:
+        halves = [pool.submit(standard_clashes), pool.submit(iced_clashes)]
+        rows, bad = printability(), [c for half in halves for c in half.result()]
     for r in rows:
         print(f"{r['part']:16} {str(r['size_mm']):24} {r['volume_cm3']:7.1f} cm3  solids={r['solids']} valid={r['valid']} fits={r['fits']}")
-    print("clashes:", *bad, sep="\n  ") if bad else print("no clashes in", len(POSES), "poses")
+    print("clashes:", *bad, sep="\n  ") if bad else print("no clashes: standard and iced machines,", len(POSES), "arm poses each")
     save_result("cad_checks", {"parts": rows, "clashes": bad, "poses_checked": sorted(POSES)})
     return int(bool(bad) or any(not (r["fits"] and r["valid"] and r["solids"] == 1) for r in rows))
 

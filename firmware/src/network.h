@@ -8,7 +8,14 @@ struct PlugStatus {
 };
 
 void networkBegin();
-void networkPublish(const cofbot::Outputs& out, bool armed);  // called every control tick
+struct Kit {
+  bool grinder, milk, whisk;
+};
+void networkPublish(const cofbot::Outputs& out, bool armed, int chosen);  // called every control tick
 PlugStatus networkPlug();
 bool networkTakeStart(cofbot::Settings& s);  // one validated remote start request
 bool networkTakeStop();
+bool networkTakeNext();
+bool networkTakeChoice(int& drink);  // selects what the machine's own button will make
+void networkSetKit(const Kit& k);
+bool networkTakeKit(Kit& k);

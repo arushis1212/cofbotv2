@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import cadquery as cq
 
-from cofbot.cad.common import CLEAR_M3, CLEAR_M4, CORNERS, TAP_M3, TAP_M4, Part, box, cyl, cyl_x, cyl_y, tube_section
+from cofbot.cad.common import CELL_HEAD, CELL_HOLE, CLEAR_M3, CLEAR_M4, CORNERS, TAP_M3, TAP_M4, Part, box, cyl, cyl_x, cyl_y, tube_section
 from cofbot.spec import load_spec
 
 SPEC = load_spec()
@@ -15,8 +15,10 @@ CELL_TOP = E["dripper_seat_z"] - FORK_T
 CELL_BOTTOM = CELL_TOP - C["section"]
 CELL_Y = (58.0, 58.0 + C["length"])  # dripper cell spans fork to column shelf
 CUP_CELL_TOP = 19.0
+BUTTON = (68.0, -34.0)  # front right, away from the hoses
 PLATE_T = 2.0
 PLATE_SCREWS = tuple((x, y) for x in (-79.0, 79.0) for y in (-50.0, 40.0, 120.0))
+BRACKET_Y, BRACKET_Z = (109.0, 131.0), (72.0, 110.0)  # nuts go inside, through the back door
 SHELF_Z = 286.0  # underside of the servo shelf
 
 
@@ -42,12 +44,13 @@ def base() -> Part:
     for x, y in CORNERS:
         s = s.union(cyl(x, y, DECK - 9, DECK - 3, 13)).cut(cyl(x, y, 0, DECK, CLEAR_M4))
     for y in CUP_FIXED:
-        s = s.cut(cyl(0, y, 0, DECK, CLEAR_M4)).cut(cyl(0, y, DECK - 3.4, DECK, 8.6))
+        s = s.cut(cyl(0, y, 0, DECK, CELL_HOLE)).cut(cyl(0, y, DECK - 3.4, DECK, CELL_HEAD))
     s = s.cut(box(-9, 9, CUP_FREE[0] - 7, CUP_FREE[1] + 7, 0, DECK))  # platform stem slot
     s = s.cut(box(-14, 14, 108, 132, 0, DECK))  # cable pass into the column
     for x, y in PLATE_SCREWS:
         s = s.union(cyl(x, y, PLATE_T, DECK - 3, 9)).cut(cyl(x, y, 0, DECK - 6, TAP_M3))
-    for x in (-84, -52):
+    s = s.cut(cyl(*BUTTON, 0, DECK + 1, 12.3))  # 12 mm panel push button
+    for x in (-82, -52):
         for y in (104, 136):
             s = s.cut(cyl(x, y, 0, DECK, TAP_M3))
     return Part("base", s, "PETG", "core", (180, 0, 0), note="deck face down, no supports")
@@ -79,7 +82,7 @@ def platform() -> Part:
     y0, y1 = CUP_FREE[0] - 4.2, CUP_FREE[1] + 4.2
     s = s.union(box(-6, 6, y0, y1, CUP_CELL_TOP, top - 3))
     for y in CUP_FREE:
-        s = s.cut(cyl(0, y, 0, top + 5, CLEAR_M4)).cut(cyl(0, y, top - 4, top + 5, 8.6))
+        s = s.cut(cyl(0, y, 0, top + 5, CELL_HOLE)).cut(cyl(0, y, top - 4, top + 5, CELL_HEAD))
     return Part("cup_platform", s, "PETG", "core", (0, 0, 0), note="supports under the disc, or print stem separately")
 
 
@@ -91,13 +94,16 @@ def column() -> Part:
     shelf = shelf.union(box(-17, 17, DRIP_FIXED[1] - 8, yb - 1, pad - 13, pad))
     s = s.union(shelf)
     for y in DRIP_FIXED:
-        s = s.cut(cyl(0, y, pad - 20, pad + 1, CLEAR_M4))
+        s = s.cut(cyl(0, y, pad - 20, pad + 1, CELL_HOLE))
     s = s.cut(box(-8.5, 8.5, yf - 1, yf + w + 1, pad - C["overload_gap"], CELL_TOP + 3))  # bar window
     s = s.cut(box(-33, 33, yb - w - 1, yb + 1, DECK + 10, pad - 16))  # electronics door
     s = s.cut(box(-12, 12, yb - w - 1, yb + 1, CELL_TOP + 8, CELL_TOP + 40))  # cell screw access
     for x in (-37, 37):
         for z in (DECK + 16, pad - 24):
             s = s.cut(cyl_y(x, z, yb - 12, yb + 1, TAP_M3))
+    for y in BRACKET_Y:  # right-hand holes for the optional milk bracket
+        for z in BRACKET_Z:
+            s = s.cut(cyl_x(y, z, E["column_x"] / 2 - w - 1, E["column_x"] / 2 + 1, CLEAR_M4))
     for z in (50, 58, 90, 98):  # vents, also cable-tie points
         s = s.cut(box(-46, 46, 112, 128, z, z + 3))
     return Part("column", s, "PETG", "core", (0, 0, 0), note="bridges 43 mm at the cell shelf")
@@ -161,7 +167,7 @@ def dripper_fork() -> Part:
     lip = lip.cut(box(-r_in, r_in, -r_out - 1, 0, z1 - 2, z1 + 4))
     s = s.union(lip)
     for y in DRIP_FREE:
-        s = s.cut(cyl(0, y, z0 - 1, z1 + 4, CLEAR_M4)).cut(cyl(0, y, z1 - 4, z1 + 4, 8.6))
+        s = s.cut(cyl(0, y, z0 - 1, z1 + 4, CELL_HOLE)).cut(cyl(0, y, z1 - 4, z1 + 4, CELL_HEAD))
     return Part("dripper_fork", s, "ASA", "core", (0, 0, 0), note="hot zone: ASA or ABS, 6 walls")
 
 

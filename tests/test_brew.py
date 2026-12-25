@@ -69,3 +69,18 @@ def test_light_roast_torque_still_grinds():
 def test_high_altitude_kettle_does_not_wait_for_an_impossible_temperature():
     r = run(Scenario(altitude_m=1500, settings=(20, 16, 92.5, 330, 1)))
     assert r["state"] == "done" and r["latched"]
+
+
+def test_water_test_runs_everything_without_coffee():
+    from cofbot.sim.firmware import Settings, drink_settings
+
+    s = drink_settings("water_test")
+    values = tuple(getattr(s, n) for n, _ in Settings._fields_)
+    r = run(Scenario(settings=values, beans_g=0, preground_g=0))
+    assert r["state"] == "done" and r["durations"]["grind"] == 0
+    assert 225 <= r["water_in_g"] <= 250 and r["spill_g"] < 0.1
+
+
+def test_overfilled_dripper_is_refused():
+    r = run(Scenario(settings=(18, 16, 94, 330, 0), preground_g=40, beans_g=0))
+    assert r["fault"] == "no_dripper" and r["water_in_g"] == 0

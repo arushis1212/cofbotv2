@@ -85,7 +85,7 @@ def funnel_arm() -> Part:
 def pump_cradle() -> Part:
     z = E["base_z"]
     s = box(-89, -47, 98, 142, z, z + 3.2).union(box(-89, -86, 98, 142, z, z + 55)).union(box(-89, -47, 139, 142, z, z + 55))
-    for x in (-84, -52):
+    for x in (-82, -52):
         for y in (104, 136):
             s = s.cut(cyl(x, y, z - 1, z + 4, CLEAR_M3))
     for h in (18, 44):

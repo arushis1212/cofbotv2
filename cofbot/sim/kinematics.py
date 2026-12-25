@@ -113,4 +113,4 @@ def servo_pulse(arm: Arm, angles, centers) -> np.ndarray:
     a = load_spec()["arm"]
     per_rad = (a["servo_us_max"] - a["servo_us_min"]) / np.radians(a["servo_deg_range"])
     delta = (np.asarray(angles) - np.asarray(centers) + np.pi) % (2 * np.pi) - np.pi
-    return 1500 + delta * per_rad
+    return 1500 + a["servo_direction"] * delta * per_rad

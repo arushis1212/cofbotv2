@@ -40,8 +40,12 @@ def test_fault_is_detected_and_machine_is_safe(name):
     assert r["plug_on_after_end_s"] <= 15.5  # worst case is one lease
 
 
-def test_stuck_probe_is_caught_before_the_kettle_boils():
-    assert run(CASES["probe_stuck"])["max_kettle_c"] < 99
+@pytest.mark.parametrize("frozen_at", [70, 120, 160, 186])
+def test_stuck_probe_always_ends_with_the_plug_off(frozen_at):
+    r = run(Scenario(probe_stuck_at=frozen_at))
+    assert r["state"] in ("fault", "done") and not r["plug_on"] and r["plug_on_after_end_s"] <= 15.5
+    if frozen_at == 70:  # caught early enough to beat the kettle's own steam switch
+        assert r["max_kettle_c"] < 99
 
 
 def test_dead_controller_cannot_leave_the_kettle_on():

@@ -4,14 +4,13 @@
 #include <cmath>
 
 #include "config.gen.h"
-#include "plug.h"
 
 namespace cofbot {
 namespace {
 
 const Point kPark{kPurgeX, kPurgeY};
 constexpr float kArmSpeed = 90.0f;           // mm/s
-constexpr float kPourRadius = 22.0f;         // keeps the jet off the paper wall
+constexpr float kArrivedMm = 3.0f;
 constexpr float kSpiralSeconds = 6.0f;
 constexpr float kRecircDuty = 0.55f;
 constexpr float kPourLeadSeconds = 0.55f;    // water still arriving after pump-off
@@ -20,6 +19,10 @@ constexpr float kDripSeconds = 1.5f;         // pump off, nozzle still over the 
 constexpr float kGrindLeadGrams = 0.35f;     // grounds still falling after stop
 constexpr float kDripperTolerance = 25.0f;
 constexpr float kMinCup = 60.0f, kMaxCup = 500.0f;  // an empty server passes, a full mug does not
+constexpr float kMaxJarWithLid = 620.0f;
+constexpr float kEmptyFork = 40.0f;          // whisk-lid drinks run without the dripper
+constexpr float kTooHotC = 3.0f;             // over target: ask for cold water
+constexpr float kLeastDose = 0.6f, kMostDose = 1.3f;  // pre-ground coffee, as a share of the recipe
 constexpr float kRemovedGrams = 40.0f;
 constexpr float kMisplacedGrams = 15.0f;     // recirculating water must not reach the scales
 constexpr float kHeatLimitSeconds = 720.0f;
@@ -31,11 +34,19 @@ bool elapsed(uint32_t now, uint32_t since, float seconds) { return now - since >
 
 }  // namespace
 
-Settings defaultSettings() { return {kDose, kRatio, kTargetTemp, 330.0f, 1}; }
+Settings defaultSettings() { return {kDose, kRatio, kTargetTemp, 330.0f, 1, kPourOver, 0, 0, 0, 0, 0}; }
 
 bool validSettings(const Settings& s) {
   // Written so that NaN fails every comparison.
-  return s.dose_g >= 8 && s.dose_g <= 25 && s.ratio >= 10 && s.ratio <= 20 && s.temp_c >= 80 && s.temp_c <= kTargetTemp + 1.0f &&
+  const bool cold_ok = s.ice_g >= 0 && s.ice_g <= 200 && s.milk_g >= 0 && s.milk_g <= 200;
+  if (s.drink == kMatchaLatte) {
+    return cold_ok && s.shot_g >= 30 && s.shot_g <= 100 && s.temp_c >= 70 && s.temp_c <= 90 && s.cup_limit_g >= s.shot_g && s.cup_limit_g <= 130;
+  }
+  if (s.drink == kCerealLatte) {
+    return cold_ok && s.dose_g >= 12 && s.dose_g <= 22 && s.ratio >= 6 && s.ratio <= 9 && s.temp_c >= 80 && s.temp_c <= kTargetTemp + 1.0f &&
+           s.cup_limit_g >= 100 && s.cup_limit_g <= 180;
+  }
+  return (s.drink == kPourOver || s.drink == kWaterTest) && s.dose_g >= 8 && s.dose_g <= 25 && s.ratio >= 10 && s.ratio <= 20 && s.temp_c >= 80 && s.temp_c <= kTargetTemp + 1.0f &&
          s.cup_limit_g >= 100 && s.cup_limit_g <= 600 && s.dose_g * (s.ratio - 2.0f) <= s.cup_limit_g;
 }
 
@@ -50,7 +61,12 @@ bool Machine::configure(const Settings& s) {
 void Machine::enter(State s) {
   state_ = s;
   entered_ = now_;
-  out_.beep = s == kDone || s == kFault;
+  if (s == kDone) {
+    out_.beep = kBeepDone;
+    prompt_ = cfg_.drink == kCerealLatte || cfg_.drink == kMatchaLatte ? kWashUp : kNoPrompt;
+  }
+  if (s == kFault) out_.beep = kBeepFault;
+  if (s == kIce || (s == kMilk && !cfg_.auto_milk)) out_.beep = kBeepAsk;
 }
 
 void Machine::fail(Fault f) {
@@ -84,9 +100,12 @@ bool Machine::guard(const Inputs& in) {
   if (in.stop) return fail(kStopped), true;
   if (!in.bed_ok || !in.cup_ok || !std::isfinite(in.bed_g) || !std::isfinite(in.cup_g)) return fail(kScaleFault), true;
   if (!in.water_ok || !(in.water_c >= kMinTemp && in.water_c <= kMaxTemp)) return fail(kTempFault), true;
-  if (in.water_c > std::min(cfg_.temp_c + 7.0f, kBoilTemp + 1.5f)) return fail(kOverTemp), true;
-  if (elapsed(now_, started_, 25 * 60)) return fail(kTimeout), true;
-  const bool settled = state_ != kCheck;
+  // A kettle still hot from the last coffee is not a fault until we heat it further.
+  const float ceiling = heated_ ? std::min(cfg_.temp_c + 7.0f, kBoilTemp + 1.5f) : kBoilTemp + 1.5f;
+  if (in.water_c > ceiling) return fail(kOverTemp), true;
+  if (elapsed(now_, started_, cfg_.drink == kPourOver || cfg_.drink == kWaterTest ? 25 * 60 : 45 * 60)) return fail(kTimeout), true;
+  // While a person has the jar, or the whisk shakes it, weight means nothing.
+  const bool settled = state_ != kCheck && state_ != kAsk && state_ != kWhisk;
   if (settled && (in.cup_g < tare_cup_ - kRemovedGrams || in.bed_g < tare_bed_ - kRemovedGrams)) return fail(kCupMoved), true;
   return false;
 }
@@ -103,7 +122,8 @@ void Machine::recirculate() {
 // Keeps the kettle near target. The shell turns `heat` into a short lease on the
 // smart plug, so silence from this code always ends with the kettle off.
 void Machine::regulate(const Inputs& in, float dt) {
-  constexpr float kLeadSeconds = 5.0f, kStored = 1.0f, kBand = 1.2f, kOffset = 0.4f, kFreshSeconds = 3.0f;
+  constexpr float kLeadSeconds = 5.0f, kStored = 1.0f, kBand = 1.2f, kOffset = 0.4f;
+  constexpr float kFreshSeconds = 3.0f, kFirstFreshSeconds = 12.0f;  // first run: fill the hose and warm the probe
   if (dt > 0) rate_c_ += (std::clamp((in.water_c - water_c_) / dt, -2.0f, 2.0f) - rate_c_) * std::min(dt / 4.0f, 1.0f);
   water_c_ = in.water_c;
   // Look ahead: probe lag shows up as a rate, and a hot element keeps giving
@@ -114,7 +134,7 @@ void Machine::regulate(const Inputs& in, float dt) {
   // With the pump stopped the reading is stale: never heat on it.
   if (out_.pump <= 0) circulating_ms_ = 0;
   circulating_ms_ += dt * 1000;
-  if (circulating_ms_ < kFreshSeconds * 1000) {
+  if (circulating_ms_ < (heated_ ? kFreshSeconds : kFirstFreshSeconds) * 1000) {
     heating_ = false;
     rate_c_ = 0;
     return;
@@ -125,6 +145,7 @@ void Machine::regulate(const Inputs& in, float dt) {
     heat_start_c_ = in.water_c;
   }
   heating_ = want;
+  heated_ = heated_ || want;
   out_.heat = want;
   if (!want) return;
   if (!in.plug_ok && elapsed(now_, heat_on_, 8)) return fail(kPlugOffline);
@@ -136,29 +157,54 @@ void Machine::regulate(const Inputs& in, float dt) {
   }
 }
 
-void Machine::check(const Inputs& in) {
-  if (inState() < 1.5f) return;
-  const float allowed = cfg_.use_grinder ? kDripperTolerance : kDripperTolerance + cfg_.dose_g * 1.4f;
-  if (in.bed_g < kDripperMass - kDripperTolerance || in.bed_g > kDripperMass + allowed) return fail(kNoDripper);
-  if (in.cup_g < kMinCup || in.cup_g > kMaxCup) return fail(kNoCup);
-  if (cup_used_) return fail(kCupFull);
-  if (!cfg_.use_grinder) {
-    dose_ = in.bed_g - kDripperMass;  // pre-ground coffee is weighed in the dripper
-    if (dose_ < cfg_.dose_g * 0.6f) return fail(kBeansEmpty);
-  }
+// Is an empty dripper (plus any pre-ground coffee) on the fork?
+bool Machine::checkDripper(const Inputs& in) {
+  const bool preground = !cfg_.use_grinder && (cfg_.drink == kPourOver || cfg_.drink == kCerealLatte);
+  const float allowed = kDripperTolerance + (preground ? cfg_.dose_g * 1.4f : 0.0f);
+  if (in.bed_g < kDripperMass - kDripperTolerance || in.bed_g > kDripperMass + allowed) return false;
+  if (cfg_.drink == kWaterTest) dose_ = cfg_.dose_g;
+  if (!preground) return true;
+  dose_ = in.bed_g - kDripperMass;  // weighed in the dripper
+  return cfg_.drink == kPourOver || (dose_ >= cfg_.dose_g * kLeastDose && dose_ <= cfg_.dose_g * kMostDose);
+}
+
+void Machine::startHeating(const Inputs& in) {
   tare(in);
   heating_ = false;
   rate_c_ = 0;
   circulating_ms_ = 0;
   water_c_ = in.water_c;
+  ready_since_ = now_;
   enter(kHeat);
+}
+
+void Machine::check(const Inputs& in) {
+  if (inState() < 1.5f) return;
+  const bool whisk_lid = cfg_.drink == kMatchaLatte && cfg_.auto_whisk;
+  if (in.cup_g < kMinCup || in.cup_g > (whisk_lid ? kMaxJarWithLid : kMaxCup)) return fail(kNoCup);
+  if (cup_used_) return fail(kCupFull);
+  if (cfg_.drink == kCerealLatte) {  // ice first, then the dripper goes on over it
+    if (in.bed_g > kEmptyFork) return fail(kWrongSetup);
+    tare(in);
+    beginAdding();
+    return enter(kIce);
+  }
+  if (whisk_lid && in.bed_g > kEmptyFork) return fail(kWrongSetup);
+  if (!whisk_lid && !checkDripper(in)) return fail(kNoDripper);
+  if (cfg_.drink == kPourOver && !cfg_.use_grinder) {
+    if (dose_ < cfg_.dose_g * kLeastDose) return fail(kBeansEmpty);
+    if (dose_ > cfg_.dose_g * kMostDose) return fail(kNoDripper);  // old grounds, or far too much
+  }
+  startHeating(in);
 }
 
 void Machine::heat(const Inputs& in) {
   if (inState() > kHeatLimitSeconds) return fail(kTimeout);
   recirculate();
   if (state_ == kFault) return;
-  const bool ready = in.water_c > cfg_.temp_c - 0.6f;
+  const bool too_hot = cfg_.drink == kMatchaLatte && in.water_c > cfg_.temp_c + kTooHotC;
+  if (too_hot && inState() > 12) return ask(kAddColdWater, kHeat);  // 12 s: long enough for a true reading
+  const bool ready = in.water_c > cfg_.temp_c - 0.6f && !too_hot;
   if (!ready) ready_since_ = now_;
   if (ready && elapsed(now_, ready_since_, 4)) {
     jams_ = 0;
@@ -228,16 +274,18 @@ void Machine::temper(const Inputs& in) {
 }
 
 void Machine::pour(float dt) {
-  const float water = dose_ * cfg_.ratio, bloom = dose_ * kBloomRatio;
-  const float goal = stage_ == 0 ? bloom : bloom + (water - bloom) * stage_ / kPulses;
+  const float goal = pourGoal();
   out_.target_g = goal;
   if (poured() > goal + 15 || cup_ - tare_cup_ > cfg_.cup_limit_g) return fail(kOverflow);
-  if (std::hypot(nozzle_.x, nozzle_.y) > kPourRadiusMax) {  // still travelling: keep the pump off
+  const Point at = aim();
+  const bool arrived = cfg_.drink == kMatchaLatte ? std::hypot(nozzle_.x - at.x, nozzle_.y - at.y) < kArrivedMm
+                                                  : std::hypot(nozzle_.x, nozzle_.y) <= kPourRadiusMax;
+  if (!arrived) {  // still travelling: keep the pump off
     phase_ = 0;
     pump_.reset();
     flow_.reset();
     low_flow_since_ = now_;
-    return moveArm(0, {0, 0});
+    return;
   }
   phase_ += dt / kSpiralSeconds;
   if (bedWater() > kMaxBedWater) return enter(kWait);
@@ -247,7 +295,7 @@ void Machine::pour(float dt) {
     if (!elapsed(now_, dwell_start_, kDripSeconds)) return;  // let the jet die over the bed
     finishing_ = false;
     ++stage_;
-    return enter(stage_ > kPulses ? kDrain : kWait);
+    return enter(stage_ > pulses() ? kDrain : kWait);
   }
   cup_used_ = true;
   out_.pump = pump_.update(dt, kFlow, flow_.gps());
@@ -277,18 +325,18 @@ void Machine::wait() {
 
 void Machine::drain() {
   if (drip_.gps() > 0.25f || inState() < 4) still_since_ = now_;
-  if (elapsed(now_, still_since_, 4)) return enter(kDone);
+  if (elapsed(now_, still_since_, 4)) return afterBrew();
   if (inState() > 150) {
     slow_drain_ = true;
-    enter(kDone);
+    afterBrew();
   }
 }
 
 Outputs Machine::step(const Inputs& in) {
   const float dt = first_ ? 0.0f : std::min((in.ms - now_) / 1000.0f, 0.25f);
   now_ = in.ms;
-  out_.pump = out_.grinder = 0;
-  out_.shutter_open = out_.heat = out_.beep = 0;
+  out_.pump = out_.grinder = out_.whisk = out_.remaining_g = 0;
+  out_.shutter_open = out_.valve_open = out_.heat = out_.beep = 0;
   if (first_) {
     first_ = false;
     tare(in);
@@ -308,17 +356,19 @@ Outputs Machine::step(const Inputs& in) {
     if (in.cup_ok && in.cup_g < kMinCup) cup_used_ = false;  // lifted off, so it was emptied or swapped
     if (state_ == kFault && in.stop) {
       fault_ = kNone;
+      prompt_ = kNoPrompt;
       enter(kIdle);
     } else if (state_ != kFault && in.start) {
       started_ = now_;
-      slow_drain_ = finishing_ = flushing_ = false;
+      slow_drain_ = finishing_ = flushing_ = heated_ = false;
+      prompt_ = kNoPrompt;
       dose_ = 0;
       ready_since_ = now_;
       enter(kCheck);
     }
   } else if (!guard(in)) {
     const bool hot = state_ == kHeat || state_ == kGrind || state_ == kTemper || state_ == kPour || state_ == kWait;
-    const bool more = state_ != kPour || stage_ < kPulses;
+    const bool more = state_ != kPour || stage_ < pulses();
     switch (state_) {
       case kCheck: check(in); break;
       case kHeat: heat(in); break;
@@ -327,6 +377,10 @@ Outputs Machine::step(const Inputs& in) {
       case kPour: pour(dt); break;
       case kWait: wait(); break;
       case kDrain: drain(); break;
+      case kAsk: waitForPress(in); break;
+      case kIce: ice(in); break;
+      case kWhisk: whisk(); break;
+      case kMilk: milk(in); break;
       default: break;
     }
     if (hot && more && state_ != kFault) regulate(in, dt);
@@ -335,16 +389,18 @@ Outputs Machine::step(const Inputs& in) {
   was_recirculating_ = recirculating_;
 
   if (state_ == kFault) {  // one place guarantees a safe output set
-    out_.pump = out_.grinder = 0;
-    out_.heat = out_.shutter_open = 0;
+    out_.pump = out_.grinder = out_.whisk = 0;
+    out_.heat = out_.shutter_open = out_.valve_open = 0;
     heating_ = false;
   }
   // At the start of each pour, stay over the funnel until the flush has stopped.
   const bool over_bed = state_ == kPour && inState() > kDripSeconds;
-  moveArm(dt, over_bed ? spiralPoint(phase_, kPourRadius) : kPark);
+  moveArm(dt, over_bed ? aim() : kPark);
 
   out_.state = state_;
   out_.fault = fault_;
+  out_.prompt = prompt_;
+  out_.waiting = waitingForPerson();
   out_.slow_drain = slow_drain_;
   out_.poured_g = poured();
   out_.dose_g = dose_;
@@ -355,25 +411,3 @@ Outputs Machine::step(const Inputs& in) {
 }
 
 }  // namespace cofbot
-
-extern "C" {
-void* cofbot_new(const cofbot::Settings* s) { return s ? new cofbot::Machine(*s) : new cofbot::Machine(); }
-void cofbot_free(void* m) { delete static_cast<cofbot::Machine*>(m); }
-void cofbot_step(void* m, const cofbot::Inputs* in, cofbot::Outputs* out) { *out = static_cast<cofbot::Machine*>(m)->step(*in); }
-int cofbot_solve(float x, float y, float* l, float* r) {
-  const cofbot::ServoPair s = cofbot::solveArm({x, y});
-  *l = s.left_us;
-  *r = s.right_us;
-  return s.ok;
-}
-void* cofbot_plug_new() { return new cofbot::PlugLease(); }
-void cofbot_plug_free(void* p) { delete static_cast<cofbot::PlugLease*>(p); }
-int cofbot_plug_update(void* p, uint32_t ms, int want, int reported_on) {
-  return static_cast<cofbot::PlugLease*>(p)->update(ms, want != 0, reported_on != 0);
-}
-void* cofbot_panel_new() { return new cofbot::Panel(); }
-void cofbot_panel_free(void* p) { delete static_cast<cofbot::Panel*>(p); }
-void cofbot_panel_update(void* p, const cofbot::PanelIn* in, cofbot::PanelOut* out) { *out = static_cast<cofbot::Panel*>(p)->update(*in); }
-int cofbot_configure(void* m, const cofbot::Settings* s) { return static_cast<cofbot::Machine*>(m)->configure(*s); }
-int cofbot_valid(const cofbot::Settings* s) { return cofbot::validSettings(*s); }
-}

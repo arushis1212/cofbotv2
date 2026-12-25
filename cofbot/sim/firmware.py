@@ -12,33 +12,37 @@ from pathlib import Path
 from cofbot.spec import ROOT
 
 CORE = ROOT / "firmware" / "lib" / "brewcore"
-STATES = ("idle", "check", "heat", "grind", "temper", "pour", "wait", "drain", "done", "fault")
+STATES = ("idle", "check", "heat", "grind", "temper", "pour", "wait", "drain", "done", "fault",
+          "ask", "ice", "whisk", "milk")
 FAULTS = ("none", "scale_fault", "no_dripper", "no_cup", "cup_moved", "temp_fault", "plug_offline", "kettle_off", "no_heat",
-          "over_temp", "grinder_jam", "beans_empty", "lid_open", "no_flow", "overflow", "timeout", "stopped", "cup_full")
+          "over_temp", "grinder_jam", "beans_empty", "lid_open", "no_flow", "overflow", "timeout", "stopped", "cup_full", "no_milk", "valve_leak", "wrong_setup")
+PROMPTS = ("none", "add_ice", "fit_dripper", "add_cold_water", "whisk_by_hand", "lift_lid", "add_milk", "wash_up")
+DRINKS = ("pour_over", "cereal_latte", "matcha_latte", "water_test")
 f, i, u = ct.c_float, ct.c_int32, ct.c_uint32
 
 
 class Settings(ct.Structure):
-    _fields_ = [("dose_g", f), ("ratio", f), ("temp_c", f), ("cup_limit_g", f), ("use_grinder", i)]
+    _fields_ = [("dose_g", f), ("ratio", f), ("temp_c", f), ("cup_limit_g", f), ("use_grinder", i),
+                ("drink", i), ("shot_g", f), ("ice_g", f), ("milk_g", f), ("auto_milk", i), ("auto_whisk", i)]
 
 
 class Inputs(ct.Structure):
     _fields_ = [("ms", u), *((n, f) for n in ("bed_g", "cup_g", "water_c", "plug_w", "grind_a")),
-                *((n, i) for n in ("bed_ok", "cup_ok", "water_ok", "plug_ok", "plug_on", "lid_closed", "start", "stop"))]
+                *((n, i) for n in ("bed_ok", "cup_ok", "water_ok", "plug_ok", "plug_on", "lid_closed", "start", "stop", "next"))]
 
 
 class Outputs(ct.Structure):
-    _fields_ = [*((n, f) for n in ("servo_left_us", "servo_right_us", "pump", "grinder")),
-                *((n, i) for n in ("shutter_open", "heat", "beep", "state", "fault", "slow_drain")),
-                *((n, f) for n in ("poured_g", "target_g", "dose_g", "flow_gps", "nozzle_x", "nozzle_y"))]
+    _fields_ = [*((n, f) for n in ("servo_left_us", "servo_right_us", "pump", "grinder", "whisk")),
+                *((n, i) for n in ("shutter_open", "valve_open", "heat", "beep", "state", "fault", "slow_drain", "prompt", "waiting")),
+                *((n, f) for n in ("poured_g", "target_g", "dose_g", "flow_gps", "nozzle_x", "nozzle_y", "remaining_g"))]
 
 
 class PanelIn(ct.Structure):
-    _fields_ = [("ms", u), *((n, i) for n in ("button", "web_start", "web_stop", "state"))]
+    _fields_ = [("ms", u), *((n, i) for n in ("button", "web_start", "web_stop", "web_next", "state", "waiting"))]
 
 
 class PanelOut(ct.Structure):
-    _fields_ = [(n, i) for n in ("start", "stop", "remote", "armed")]
+    _fields_ = [(n, i) for n in ("start", "stop", "remote", "armed", "next")]
 
 
 @lru_cache(maxsize=1)
@@ -62,7 +66,14 @@ def library() -> ct.CDLL:
     lib.cofbot_panel_update.argtypes = [ct.c_void_p, ct.POINTER(PanelIn), ct.POINTER(PanelOut)]
     lib.cofbot_configure.argtypes = [ct.c_void_p, ct.POINTER(Settings)]
     lib.cofbot_valid.argtypes = [ct.POINTER(Settings)]
+    lib.cofbot_drink.argtypes = [ct.c_int, ct.c_int, ct.c_int, ct.POINTER(Settings)]
     return lib
+
+
+def drink_settings(name: str, auto_milk: bool = False, auto_whisk: bool = False) -> Settings:
+    s = Settings()
+    library().cofbot_drink(DRINKS.index(name), int(auto_milk), int(auto_whisk), ct.byref(s))
+    return s
 
 
 class Controller:
@@ -105,9 +116,10 @@ class Panel:
         self._lib = library()
         self._p = self._lib.cofbot_panel_new()
 
-    def update(self, ms: int, state: str = "idle", button: int = 0, web_start: int = 0, web_stop: int = 0) -> PanelOut:
+    def update(self, ms: int, state: str = "idle", button: int = 0, web_start: int = 0, web_stop: int = 0,
+               web_next: int = 0, waiting: bool = False) -> PanelOut:
         out = PanelOut()
-        self._lib.cofbot_panel_update(self._p, ct.byref(PanelIn(ms, button, web_start, web_stop, STATES.index(state))), ct.byref(out))
+        self._lib.cofbot_panel_update(self._p, ct.byref(PanelIn(ms, button, web_start, web_stop, web_next, STATES.index(state), int(waiting or state == "ask"))), ct.byref(out))
         return out
 
     def __del__(self):

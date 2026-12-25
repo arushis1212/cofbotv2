@@ -5,6 +5,8 @@ core,MG90S servo (4-pack),1,14.58,7.29,listing,https://ebay.com/itm/144065065892
 core,DS18B20 stainless probe (5-pack),1,6.25,1.25,listing,https://www.ebay.com/itm/183549052743,
 core,12 V self-priming diaphragm pump rated for 100 C liquid,1,16.50,16.50,listing,https://www.aliexpress.com/w/wholesale-diaphragm-pump-for-hot-water.html,buy only with a written 100 C and food-contact rating
 core,12 V 5 A power supply (UL listed),1,19.99,19.99,listing,https://reach.dog/shop/hitlights/products/60w-12v-led-power-supply,
+core,Barrel jack to screw terminal adapter,1,1.00,1.00,estimate,,
+core,ESP32 screw terminal board,1,5.00,5.00,estimate,,optional; saves most of the soldering
 core,Electric kettle 1.0-1.7 L with a mechanical switch,1,19.99,19.99,listing,https://www.walmart.com/c/kp/electric-kettles,skip if you own one; switch must stay down with no power; must have auto shut-off and boil-dry cut-out
 core,Shelly Plug Gen4 (15 A),1,19.99,19.99,listing,https://www.bestbuy.com/product/shelly-plug-gen4-15a-1800w-smart-plug-with-power-measurement-wi-fi-matter-zigbee-ul-certified-black/JV5QKYSQY7,any Gen2 or newer Shelly plug with power metering
 core,Food-grade silicone tube 4 x 6 mm (1 m),2,13.98,13.98,listing,https://www.newegg.com/p/2ZU-0074-000P2,
@@ -15,11 +17,19 @@ core,Logic-level MOSFET module,1,2.00,2.00,estimate,,
 core,12 V to 5 V 3 A buck converter,1,2.00,2.00,estimate,,
 core,6 mm stainless barb tee,1,4.00,4.00,estimate,,holds the temperature probe
 core,Stainless mini funnel (about 45 mm mouth),1,3.00,3.00,estimate,,purge return
-core,M3 and M4 screws incl. four M4 x 100,1,6.00,6.00,estimate,,
-core,Wire; resistors; button; buzzer; cable ties; rubber feet,1,6.00,6.00,estimate,,
+core,M3 and M4 screw assortment plus four M4 x 100,1,6.00,6.00,estimate,,sizes and counts are in docs/build.md
+core,Wire; one 4.7k and four 10k resistors; 12 mm push button; buzzer; diode; 470 uF capacitor; cable ties; rubber feet; zip bags; 0.9 kg dry sand,1,9.00,9.00,estimate,,
 grinder,KINGrinder P-series hand grinder (38 mm steel burrs),1,22.00,22.00,listing,https://tomsguide.com/home/my-morning-coffee-just-got-even-fresher-with-this-usd22-coffee-grinder,series starts at 22 USD
-grinder,36 mm 12 V planetary gearmotor 60 rpm (40 kg cm rated),1,34.50,34.50,listing,https://ca.robotshop.com/products/e-s-motor-36mm-diameter-high-torque-12v-planetary-gear-motor-60rpm,price shown is for the 25 rpm sibling
+grinder,36 mm 12 V planetary gearmotor 60 rpm (8 mm shaft),1,25.00,25.00,listing,https://ca.robotshop.com/products/e-s-motor-36mm-diameter-high-torque-12v-planetary-gear-motor-60rpm,listed at 34.50 CAD (about 25 USD); torque is not stated so ask for 40 kg cm rated or more
 grinder,BTS7960 motor driver (2-pack),1,13.99,7.00,listing,https://www.walmart.com/ip/8983063581,
 grinder,MG90S servo (from the core 4-pack),1,0.00,3.65,listing,https://ebay.com/itm/144065065892,
 grinder,8 mm steel flange coupling,1,3.00,3.00,estimate,,
-grinder,Lid microswitch,1,1.00,1.00,estimate,,
+grinder,Lid microswitch,2,2.00,2.00,estimate,,A tells the software; B cuts the motor board enable pins
+iced,Battery milk frother (IKEA PRODUKT; 200 mm long),1,3.99,3.99,listing,https://www.ikea.com/us/en/p/produkt-milk-frother-black-30301167,runs from the robot; batteries come out; measure whisk tip to handle and set frother_shaft
+iced,Wide-mouth pint jars (12-pack),1,14.49,1.21,listing,https://www.target.com/p/-/A-50624128,121 mm tall; measure before buying another jar
+iced,Plastic wide-mouth jar cap,1,1.00,1.00,estimate,,drilled for the whisk and funnel
+iced,24 oz wide-mouth squeeze bottles (6-pack),1,7.69,1.28,listing,https://www.webstaurantstore.com/choice-24-oz-clear-wide-mouth-squeeze-bottle-pack/176SB24CW.html,67 mm wide; cut the base off one; it hangs tip down
+iced,Second stainless mini funnel (3-pack),1,2.99,1.00,listing,https://athenscooks.com/products/mini-funnel-set-of-3,generic pack price
+iced,Fourth MG90S servo (from the core 4-pack),1,0.00,3.65,listing,https://ebay.com/itm/144065065892,milk valve
+iced,Logic-level MOSFET module,1,2.00,2.00,estimate,,whisk motor
+iced,Four M4 x 70 screws; two M3 x 20; one M3 lock nut; steel spacer 7 mm OD x 13 mm long; four M4 x 16 with nuts,1,3.00,3.00,estimate,,

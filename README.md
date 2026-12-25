@@ -1,76 +1,56 @@
-# Cofbot v2
+# Cofbot
 
-**A pour-over coffee robot you can mostly print.** It heats the water, grinds the beans by weight, blooms and pours in a spiral, and stops itself when something is wrong.
+**A coffee robot you can mostly 3D print.** Pour-over coffee, iced cereal milk lattes and iced lavender matcha lattes, from about $176 in parts.
 
-<img src="docs/images/cofbot_full.png" alt="CAD render of Cofbot v2: a printed column holding a motor-driven hand grinder above a two-servo pour arm, a cone dripper and a cup, with a pump at the side" width="420">
+<img src="docs/images/cofbot_full.png" alt="CAD render of the robot with its grinder: a printed column, a two-servo pour arm, a cone dripper and a cup" width="330"> <img src="docs/images/iced_matcha.png" alt="CAD render of the robot with the green iced-drinks kit: a hanging milk bottle and a jar with a whisk lid" width="370">
 
-| | Core robot | With grinder |
-|---|---|---|
-| Cost of the parts used | **$168** | **$245** |
-| Cost of the first order (packs and full spools) | $210 | $284 |
-| Printed plastic | 0.86 kg | 1.22 kg |
-| Height | 326 mm | 541 mm |
+> **Designed and simulated, not yet built.** The firmware compiles for the ESP32 and runs whole drinks in a simulator, but nobody has made a real one yet. It handles near-boiling water, so read [safety](docs/safety.md) first.
 
-Subtract about $32 if you already own a kettle and a V60. For comparison, the xBloom Studio, an automatic pour-over machine with a grinder, sells for [$599](https://www.seattlecoffeegear.com/products/xbloom-studio-smart-coffee-machine).
+## What it does
 
-> **Status: designed and simulated, not yet built.** Every number here comes from CAD, simulation or a cited source. Nothing has been measured on hardware. Read [what still needs measuring](docs/results.md#what-still-needs-measuring) before you order parts, and [safety](docs/safety.md) before you power it.
+- Heats water with an ordinary kettle on a smart plug. No mains wiring.
+- Grinds straight into the dripper and stops at the right weight.
+- Pours in a spiral with two $4 servos.
+- Weighs the dripper and the cup separately, so it notices a missing cup, a clogged filter or an empty kettle.
+- Is designed to turn the kettle off within 15 seconds if the controller crashes or loses Wi-Fi. Test your plug first.
+- Makes [iced drinks](docs/drinks.md): by itself with the iced kit, or with beeps to guide your hands without it.
 
-## How it works
+| | Core | + Grinder | + Iced kit |
+|---|---|---|---|
+| Parts used | $176 | $245 | $266 |
+| First order, with full packs and spools | $219 | $285 | $320 |
+| Printed plastic | 0.86 kg | 1.22 kg | 1.46 kg |
+| Height | 326 mm | 541 mm | 586 mm |
 
-1. An ordinary electric kettle sits next to the robot, plugged into a smart plug. Nobody wires mains voltage.
-2. A small pump circulates water from the kettle, past a thermometer, out of the nozzle and back through a funnel. This heats the whole hose, so the first pour is already hot.
-3. The grinder drops coffee straight into the dripper, which hangs on a scale. It stops at the target weight.
-4. Two $4 servos move the nozzle in a spiral while a second scale under the cup tracks what drains through.
-5. The water target follows the weight of coffee actually ground, so a short dose still gets the right ratio.
+## Build one
 
-![Simulated brew: kettle and coffee-bed temperature on top, water poured and coffee in the cup below](docs/images/brew_timeline.png)
+1. [Test the plug, pump and grinder](bench/README.md) before you buy the rest.
+2. Order from the [parts list](hardware/bom.csv).
+3. Print the [STL files](hardware/stl). There is also a [STEP assembly](hardware/step/cofbot_v2_assembly.step).
+4. Follow the [build guide](docs/build.md).
 
-## What the simulations show
+## Change it
 
-| Question | Result |
-|---|---|
-| Does it make a sensible cup? | Nominal brew: 20.2 % extraction, 1.42 % strength, about 8 minutes from cold |
-| Does it cope with cheap, uneven parts? | 200 of 200 randomized brews finished; water-to-coffee ratio stayed within 15.7 to 16.2 (target 16) |
-| Is it safe when things fail? | 17 injected faults plus a dead controller all ended with heat, pump and grinder off |
-| Are the prints strong enough? | Lowest safety margin 3.5x in use, 2.1x with 4 kg pressed on the dripper holder |
-| Do parts collide? | No clashes in 7 arm poses and a full shutter swing |
-
-The extraction model is calibrated to typical brews. It is good for comparing designs, not for promising how your cup will taste. Details: [results](docs/results.md).
-
-## Start here
-
-- [Build guide](docs/build.md): printing, wiring, assembly, first power-up
-- [Bill of materials](hardware/bom.csv) with sources
-- [Printable STL files](hardware/stl) and the [full STEP assembly](hardware/step/cofbot_v2_assembly.step)
-- [Design decisions](docs/design.md) and [research notes](docs/research.md)
-- [Firmware](firmware)
-
-## Reproduce everything
-
-Needs Python 3.12 and a C++ compiler.
+Every dimension is in [`spec/machine.json`](spec/machine.json). The CAD and the firmware both read it. You need Python 3.12 or newer and a C++ compiler.
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+```bash
+PYTHONPATH=. .venv/bin/python scripts/gen_config.py
+```
+
+```bash
+PYTHONPATH=. .venv/bin/python scripts/export_cad.py
 ```
 
 ```bash
 .venv/bin/python -m pytest
 ```
 
-```bash
-PATH=".venv/bin:$PATH" ./scripts/reproduce.sh
-```
+The tests compile the real controller and run it against a simulated kitchen, including faults such as a stuck milk valve or a lost network.
 
-To change a dimension, edit [`spec/machine.json`](spec/machine.json). The CAD, the simulations and the firmware all read it. Then rerun `reproduce.sh`.
+## Before you trust it
 
-## Layout
-
-| Folder | Contents |
-|---|---|
-| `spec/` | Every shared dimension and recipe setting |
-| `cofbot/cad/` | Parametric CadQuery models |
-| `cofbot/sim/` | Heat, flow, extraction, arm and whole-machine models |
-| `firmware/lib/brewcore/` | The controller. The same code runs on the ESP32 and in the simulator |
-| `firmware/src/` | ESP32 pins, scales, Wi-Fi and web page |
-| `scripts/` | Studies, exports and figures |
-| `results/` | Raw study output |
+These are still unproven on real hardware: the pump at 95 °C, the plug's 15-second timer, how hard your grinder is to turn, whether the milk valve seals, and how it all tastes. If you build one, please open an issue and say what happened.

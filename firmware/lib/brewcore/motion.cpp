@@ -22,7 +22,8 @@ bool solveSide(Point p, float pivot_x, float side, float center, float& us) {
   const float c = (kProximal * kProximal + reach * reach - kDistal * kDistal) / (2 * kProximal * reach);
   if (!(c >= -1.0f && c <= 1.0f)) return false;  // also rejects NaN
   const float angle = std::atan2(dy, dx) + side * std::acos(c);
-  us = 1500.0f + wrap(angle - center) * kUsPerRad;
+  // The servos hang shaft-down, so a longer pulse turns them clockwise from above.
+  us = 1500.0f + kServoDirection * wrap(angle - center) * kUsPerRad;
   return us >= kServoUsMin && us <= kServoUsMax;
 }
 

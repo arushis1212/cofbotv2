@@ -12,34 +12,59 @@
 namespace {
 
 constexpr uint32_t kControlSilenceMs = 1000, kPollMs = 1000, kReplyMaxAgeMs = 5000;
-const char* const kStates[] = {"idle", "check", "heat", "grind", "temper", "pour", "wait", "drain", "done", "fault"};
-const char* const kFaults[] = {"none", "scale", "dripper missing or not emptied", "no cup", "cup or dripper moved", "temperature probe",
+const char* const kStates[] = {"idle", "check", "heat", "grind", "temper", "pour", "wait", "drain", "done", "fault",
+                               "ask", "ice", "whisk", "milk"};
+const char* const kFaults[] = {"none", "scale", "dripper missing, not emptied, or far too much coffee", "no cup", "cup or dripper moved", "temperature probe",
                                "plug offline", "kettle switched off", "not heating", "too hot", "grinder jam", "out of beans",
                                "grinder lid open", "no water flow", "overflow", "timeout", "stopped",
-                               "cup still full from the last brew"};
+                               "cup still full from the last brew",
+                               "no milk arriving: bottle empty or tube blocked", "milk valve did not close: lift the bottle off",
+                               "take the dripper off first"};
+const char* const kDrinks[] = {"Coffee", "Iced cereal milk latte", "Iced lavender matcha latte", "Water test"};
+const char* const kPrompts[] = {"", "Add ice until the long beep. It carries on by itself",
+                                "Put the dripper on with a paper filter, plus 20 g of coffee if you grind by hand. Then press.",
+                                "The kettle is too hot for matcha. Pour in a glass of cold water, then press.",
+                                "Take the jar and whisk for 20 seconds. Put it back, then press.",
+                                "Take the whisk lid off the jar. Put the jar back, then press.", "Pour milk until the long beep. It carries on by itself",
+                                "Ready! Put the milk away and wash the bottle and tube now."};
 
 portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 cofbot::Outputs latest{};
-bool armed = false, startWanted = false, stopWanted = false;
+bool armed = false, startWanted = false, stopWanted = false, nextWanted = false, kitChanged = false;
+int chosenNow = 0, choiceWanted = -1;
+Kit kitNow{};
 cofbot::Settings wanted{};
 uint32_t publishedMs = 0, replyMs = 0;
 PlugStatus plug{false, false, 0};
 WebServer server(80);
 
 const char kPage[] PROGMEM = R"HTML(<!doctype html><meta name=viewport content="width=device-width"><title>Cofbot</title>
-<style>body{font:18px system-ui;max-width:26rem;margin:2rem auto;padding:0 1rem}button{font:inherit;padding:.6rem 1.2rem;margin:.3rem .3rem 0 0}
-input{font:inherit;width:5rem}label{display:block;margin:.5rem 0}pre{background:#f3f1ec;padding:1rem;white-space:pre-wrap}</style>
-<h1>Cofbot</h1><pre id=s>Connecting...</pre>
+<style>body{font:18px system-ui;max-width:27rem;margin:1.5rem auto;padding:0 1rem;color:#222}button{font:inherit;padding:.8rem 1rem;margin:.3rem 0;width:100%;border:1px solid #999;border-radius:.6rem;background:#fff}
+button.on{background:#dcebd2;border-color:#5b8a3c}#stop{background:#b3261e;color:#fff;border:0}#next{background:#2b6cb0;color:#fff;border:0}
+input[type=number]{font:inherit;width:5rem}label{display:block;margin:.5rem 0}#big{font-size:1.5rem;min-height:4.5rem;margin:1rem 0}details{margin:1rem 0}</style>
+<h1>Cofbot</h1><div id=big role=status>Connecting...</div>
+<button id=next hidden onclick="go('next')">Done, carry on</button>
+<div id=pick><button onclick="go('choose?drink=0')">Coffee</button><button onclick="go('choose?drink=1')">Iced cereal milk latte</button>
+<button onclick="go('choose?drink=2')">Iced lavender matcha latte</button></div>
+<button id=stop onclick="go('stop')">Stop</button><p id=m role=status></p>
+<details><summary>Test run with plain water</summary><p>Runs everything except coffee. Empty dripper with a paper filter, empty cup.</p>
+<button onclick="go('choose?drink=3')">Choose the water test</button></details>
+<details><summary>Start plain coffee from here</summary><p>First hold the button on the machine for 2 seconds.</p>
 <label>Coffee <input id=dose type=number value=20 min=8 max=25 step=.5> g</label>
 <label>Water per gram <input id=ratio type=number value=16 min=10 max=20 step=.5></label>
 <label>Temperature <input id=temp type=number value=95 min=80 max=96> C</label>
-<button onclick="go('start')">Brew</button><button onclick="go('stop')">Stop</button><p id=m></p>
-<script>const $=i=>document.getElementById(i);
-async function go(a){const q=a=='start'?`?dose=${$('dose').value}&ratio=${$('ratio').value}&temp=${$('temp').value}`:'';
-try{const r=await fetch('/'+a+q,{method:'POST',headers:{'X-Cofbot':'1'}});$('m').textContent=await r.text()}catch(e){$('m').textContent='No reply from Cofbot.'}}
-setInterval(async()=>{try{const j=await(await fetch('/status')).json();
-$('s').textContent=`${j.state}${j.fault!='none'?': '+j.fault:''}\n${j.poured.toFixed(0)} / ${j.target.toFixed(0)} g water, ${j.dose.toFixed(1)} g coffee\n${j.armed?'Armed: ready for a remote start':'Hold the button for 2 s to allow one remote start'}`}
-catch(e){$('s').textContent='Offline'}},1000)</script>)HTML";
+<button onclick="go('start?dose='+$('dose').value+'&ratio='+$('ratio').value+'&temp='+$('temp').value)">Brew now</button></details>
+<details><summary>What is fitted to this robot</summary><label><input id=g type=checkbox> Grinder</label><label><input id=k type=checkbox> Milk bracket</label>
+<label><input id=w type=checkbox> Whisk lid</label><button onclick="go('kit?g='+ +$('g').checked+'&m='+ +$('k').checked+'&w='+ +$('w').checked)">Save</button></details>
+<script>const $=i=>document.getElementById(i);let kit=0;
+async function go(a){try{const r=await fetch('/'+a,{method:'POST',headers:{'X-Cofbot':'1'}});$('m').textContent=await r.text()}catch(e){$('m').textContent='No reply from Cofbot.'}}
+const words={idle:'Ready',check:'Checking the cup',heat:'Heating water',grind:'Grinding',temper:'Getting ready to pour',pour:'Pouring',wait:'Letting it soak',drain:'Draining',done:'Done',fault:'Stopped',ice:'',whisk:'Whisking',milk:'Adding milk',ask:''};
+setInterval(async()=>{try{const j=await(await fetch('/status')).json();let t=words[j.state];
+if(j.state=='fault')t='Stopped: '+j.fault+'. Fix it, then press the button on the machine.';else if(j.prompt)t=j.prompt;else if(j.state=='idle')t='Ready for: '+j.drink+'. Press the button on the machine.';
+else if(j.state=='pour')t+=` ${j.poured.toFixed(0)} of ${j.target.toFixed(0)} g`;if(j.left>0)t+=` (${j.left.toFixed(0)} g to go)`;if(j.slow_drain&&j.state=='done')t+=' It drained slowly: grind coarser next time.';
+$('big').textContent=t;$('next').hidden=!j.waiting;$('pick').hidden=!(j.state=='idle'||j.state=='done');
+document.querySelectorAll('#pick button').forEach((b,i)=>b.className=i==j.choice?'on':'');if(!kit){kit=1;$('g').checked=j.kit&1;$('k').checked=j.kit&2;$('w').checked=j.kit&4}}
+catch(e){$('big').textContent='Offline'}},700)</script>)HTML";
 
 String plugUrl(const char* call) { return String("http://") + PLUG_HOST + "/rpc/" + call; }
 
@@ -108,14 +133,53 @@ void handleStop() {
   server.send(200, "text/plain", "Stopping.");
 }
 
+void handleNext() {
+  if (!fromOurPage()) return;
+  portENTER_CRITICAL(&mux);
+  nextWanted = latest.waiting;
+  portEXIT_CRITICAL(&mux);
+  server.send(200, "text/plain", "");
+}
+
+bool settled(int32_t state) { return state == cofbot::kIdle || state == cofbot::kDone; }
+
+void handleChoose() {
+  if (!fromOurPage()) return;
+  const long drink = server.hasArg("drink") ? server.arg("drink").toInt() : -1;
+  if (drink < cofbot::kPourOver || drink > cofbot::kWaterTest) return server.send(400, "text/plain", "Unknown drink.");
+  portENTER_CRITICAL(&mux);
+  const bool ok = settled(latest.state);
+  if (ok) choiceWanted = drink;
+  portEXIT_CRITICAL(&mux);
+  server.send(ok ? 200 : 409, "text/plain", ok ? "Now press the button on the machine." : "Wait until this drink is finished.");
+}
+
+void handleKit() {
+  if (!fromOurPage()) return;
+  const Kit asked = {server.arg("g") == "1", server.arg("m") == "1", server.arg("w") == "1"};  // before the lock: this allocates
+  portENTER_CRITICAL(&mux);
+  const bool ok = settled(latest.state);
+  if (ok) {
+    kitNow = asked;
+    kitChanged = true;
+  }
+  portEXIT_CRITICAL(&mux);
+  server.send(ok ? 200 : 409, "text/plain", ok ? "Saved." : "Wait until this drink is finished.");
+}
+
 void handleStatus() {
   portENTER_CRITICAL(&mux);
   const cofbot::Outputs o = latest;
   const bool a = armed;
+  const Kit k = kitNow;
+  const int choice = chosenNow;
   portEXIT_CRITICAL(&mux);
-  char text[320];
-  snprintf(text, sizeof text, "{\"state\":\"%s\",\"fault\":\"%s\",\"poured\":%.1f,\"target\":%.1f,\"dose\":%.2f,\"flow\":%.2f,\"slow_drain\":%s,\"armed\":%s}",
-           kStates[o.state], kFaults[o.fault], o.poured_g, o.target_g, o.dose_g, o.flow_gps, o.slow_drain ? "true" : "false", a ? "true" : "false");
+  char text[640];
+  snprintf(text, sizeof text,
+           "{\"state\":\"%s\",\"fault\":\"%s\",\"prompt\":\"%s\",\"drink\":\"%s\",\"choice\":%d,\"poured\":%.1f,\"target\":%.1f,\"left\":%.0f,"
+           "\"dose\":%.2f,\"flow\":%.2f,\"slow_drain\":%s,\"armed\":%s,\"waiting\":%s,\"kit\":%d}",
+           kStates[o.state], kFaults[o.fault], kPrompts[o.prompt], kDrinks[choice], choice, o.poured_g, o.target_g, o.remaining_g, o.dose_g,
+           o.flow_gps, o.slow_drain ? "true" : "false", a ? "true" : "false", o.waiting ? "true" : "false", k.grinder + 2 * k.milk + 4 * k.whisk);
   server.send(200, "application/json", text);
 }
 
@@ -159,13 +223,17 @@ void networkBegin() {
   server.on("/status", HTTP_GET, handleStatus);
   server.on("/start", HTTP_POST, handleStart);
   server.on("/stop", HTTP_POST, handleStop);
+  server.on("/next", HTTP_POST, handleNext);
+  server.on("/choose", HTTP_POST, handleChoose);
+  server.on("/kit", HTTP_POST, handleKit);
   xTaskCreatePinnedToCore(networkTask, "network", 8192, nullptr, 1, nullptr, 0);
 }
 
-void networkPublish(const cofbot::Outputs& out, bool isArmed) {
+void networkPublish(const cofbot::Outputs& out, bool isArmed, int chosen) {
   portENTER_CRITICAL(&mux);
   latest = out;
   armed = isArmed;
+  chosenNow = chosen;
   publishedMs = millis();
   portEXIT_CRITICAL(&mux);
 }
@@ -191,6 +259,38 @@ bool networkTakeStop() {
   portENTER_CRITICAL(&mux);
   const bool take = stopWanted;
   stopWanted = false;
+  portEXIT_CRITICAL(&mux);
+  return take;
+}
+
+bool networkTakeNext() {
+  portENTER_CRITICAL(&mux);
+  const bool take = nextWanted;
+  nextWanted = false;
+  portEXIT_CRITICAL(&mux);
+  return take;
+}
+
+bool networkTakeChoice(int& drink) {
+  portENTER_CRITICAL(&mux);
+  const bool take = choiceWanted >= 0;
+  if (take) drink = choiceWanted;
+  choiceWanted = -1;
+  portEXIT_CRITICAL(&mux);
+  return take;
+}
+
+void networkSetKit(const Kit& k) {
+  portENTER_CRITICAL(&mux);
+  kitNow = k;
+  portEXIT_CRITICAL(&mux);
+}
+
+bool networkTakeKit(Kit& k) {
+  portENTER_CRITICAL(&mux);
+  const bool take = kitChanged;
+  if (take) k = kitNow;
+  kitChanged = false;
   portEXIT_CRITICAL(&mux);
   return take;
 }

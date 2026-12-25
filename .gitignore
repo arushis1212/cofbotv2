@@ -7,3 +7,4 @@ __pycache__/
 firmware/.pio/
 firmware/include/secrets.h
 .DS_Store
+bench/my_results.jsonl

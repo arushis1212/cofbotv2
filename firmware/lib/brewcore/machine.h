@@ -8,7 +8,8 @@
 
 namespace cofbot {
 
-Settings defaultSettings();
+Settings defaultSettings();  // plain pour-over
+Settings drinkSettings(Drink d, bool auto_milk, bool auto_whisk);
 bool validSettings(const Settings& s);
 
 class Machine {
@@ -22,6 +23,22 @@ class Machine {
   void fail(Fault f);
   bool guard(const Inputs& in);
   void check(const Inputs& in);
+  bool checkDripper(const Inputs& in);
+  void startHeating(const Inputs& in);
+  // Iced drinks (drinks.cpp)
+  void ask(Prompt p, State then);
+  void waitForPress(const Inputs& in);
+  void beginAdding();
+  bool guidedAdd(const Inputs& in, float target);
+  bool waitingForPerson() const;
+  void ice(const Inputs& in);
+  void whisk();
+  void milk(const Inputs& in);
+  void afterMilk();
+  void afterBrew();
+  Point aim() const;
+  float pourGoal() const;
+  int pulses() const;
   void heat(const Inputs& in);
   void grind(const Inputs& in);
   void temper(const Inputs& in);
@@ -34,11 +51,14 @@ class Machine {
   void tare(const Inputs& in);
   float poured() const { return total_ - tare_total_; }
   float bedWater() const { return bed_ - tare_bed_; }
-  float inState() const { return (now_ - entered_) / 1000.0f; }
+  float elapsedSince(uint32_t t) const { return (now_ - t) / 1000.0f; }
+  float inState() const { return elapsedSince(entered_); }
 
   Settings cfg_;
   State state_ = kIdle;
   Fault fault_ = kNone;
+  Prompt prompt_ = kNoPrompt;
+  State after_ask_ = kIdle;
   Outputs out_{};
   FlowMeter flow_, drip_;
   PumpControl pump_;
@@ -50,7 +70,9 @@ class Machine {
   int stage_ = 0, jams_ = 0;
   bool heating_ = false, first_ = true, slow_drain_ = false, finishing_ = false, flushing_ = false;
   bool cup_used_ = false, was_recirculating_ = false, recirculating_ = false;
-  float recirc_base_ = 0;
+  bool heated_ = false, near_beeped_ = false, reached_ = false;
+  float recirc_base_ = 0, lidded_cup_ = 0, add_base_ = 0, closed_at_g_ = 0, last_add_ = 0;
+  uint32_t reached_at_ = 0, add_still_ = 0;
 };
 
 }  // namespace cofbot
@@ -69,4 +91,5 @@ void cofbot_panel_free(void* p);
 void cofbot_panel_update(void* p, const cofbot::PanelIn* in, cofbot::PanelOut* out);
 int cofbot_configure(void* m, const cofbot::Settings* s);
 int cofbot_valid(const cofbot::Settings* s);
+void cofbot_drink(int drink, int auto_milk, int auto_whisk, cofbot::Settings* out);
 }

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import math
+
 import cadquery as cq
 
-from cofbot.cad.common import CLEAR_M3, CLEAR_M4, CORNERS, TAP_M4, Part, box, cyl, cyl_y, tube_section
+from cofbot.cad.common import CLEAR_M3, CLEAR_M4, CORNERS, TAP_M3, TAP_M4, Part, box, cyl, cyl_y, tube_section
 from cofbot.spec import load_spec
 
 SPEC = load_spec()
@@ -14,6 +16,7 @@ CLAMP_Z = (334.0, 352.0)
 MOTOR_FACE = MAST_Z[1] + 8
 CRANK_TOP = G["outlet_z"] + G["body_height"] + 14
 SHUTTER_PIVOT = (46.0, 26.0)
+SHUTTER_SCREWS = (14.0, 30.0)  # x positions; both must land in the clamp floor
 SHUTTER_Z = 294.0
 FRONT = E["column_y_front"]
 
@@ -28,6 +31,7 @@ def mast() -> Part:
     for x in (-28, 28):
         for z in (CLAMP_Z[0] + 5, CLAMP_Z[1] + 11):
             s = s.cut(cyl_y(x, z, FRONT - 1, FRONT + 5, CLEAR_M4))
+            s = s.cut(cyl_y(x, z, E["column_y_back"] - 5, E["column_y_back"] + 1, 10))  # screwdriver access
     s = s.cut(box(-7, 7, E["column_y_back"] - 5, E["column_y_back"] + 1, z1 - 24, z1 + 1))
     return Part("mast", s, "PETG", "grinder", (0, 0, 0))
 
@@ -46,7 +50,9 @@ def clamp() -> Part:
         s = s.cut(cyl_y(x, (z0 + z1) / 2, -1, 12, CLEAR_M4))
     for x in (-28, 28):
         for z in (z0 + 5, z1 + 11):
-            s = s.cut(cyl_y(x, z, FRONT - 12, FRONT + 1, TAP_M4))
+            s = s.cut(cyl_y(x, z, FRONT - 14, FRONT + 1, TAP_M4))
+    for x in SHUTTER_SCREWS:
+        s = s.cut(cyl(x, SHUTTER_PIVOT[1] + 36, z0 - 1, z0 + 7, TAP_M3))
     return Part("grinder_clamp", s, "PETG", "grinder", (0, 0, 0), note="line the bore with 1 mm rubber tape")
 
 
@@ -88,7 +94,14 @@ def shutter() -> Part:
     s = cyl(0, 0, SHUTTER_Z, SHUTTER_Z + 3, 54)
     s = s.union(cq.Workplane("XY", origin=(0, 0, SHUTTER_Z)).polyline(
         [(10, -8), (px + 4, py - 7), (px - 4, py + 7), (-2, 16)]).close().extrude(3))
-    s = s.union(cyl(px, py, SHUTTER_Z, SHUTTER_Z + 5, 15)).cut(cyl(px, py, SHUTTER_Z - 1, SHUTTER_Z + 6, 7.4))
+    # Hub with a recess for the servo horn's arm, pointing along the flap.
+    top = SHUTTER_Z + 6
+    hub = cyl(0, 0, SHUTTER_Z, top, 16).union(box(0, 20, -6, 6, SHUTTER_Z, top))
+    hub = hub.cut(cyl(0, 0, SHUTTER_Z - 1, top + 1, 7.4)).cut(box(0, 17, -2.9, 2.9, top - 1.8, top + 1))
+    for x in (8, 12, 16):
+        hub = hub.cut(cyl(x, 0, SHUTTER_Z - 1, top + 1, 1.7))
+    s = s.cut(cyl(px, py, SHUTTER_Z - 1, top, 14))
+    s = s.union(hub.rotate((0, 0, 0), (0, 0, 1), math.degrees(math.atan2(-py, -px))).translate((px, py, 0)))
     return Part("shutter", s, "ASA", "grinder", (0, 0, 0), note="hot zone: keeps steam out of the burrs")
 
 
@@ -98,10 +111,10 @@ def shutter_mount() -> Part:
     z = CLAMP_Z[0]
     s = box(px - 10, px + 10, py - 9, py + 24, 306, 310).cut(
         box(px - 6.4, px + 6.4, py - 6.2, py + 17.2, 305, 311))
-    s = s.union(box(px - 10, px + 10, py + 24, py + 30, 306, z)).union(box(24, px + 10, py + 24, py + 42, z - 5, z))
+    s = s.union(box(px - 10, px + 10, py + 24, py + 30, 306, z)).union(box(8, px + 10, py + 24, py + 42, z - 5, z))
     for dy in (-7.6, 19.4):
         s = s.cut(cyl(px, py + dy, 305, 311, 1.8))
-    for x in (31.0, 50.0):
+    for x in SHUTTER_SCREWS:
         s = s.cut(cyl(x, py + 36, z - 6, z + 1, CLEAR_M3))
     return Part("shutter_mount", s, "PETG", "grinder", (180, 0, 0))
 

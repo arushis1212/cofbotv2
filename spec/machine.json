@@ -12,7 +12,8 @@
     "purge_xy": [-84.0, 14.0],
     "servo_us_min": 500,
     "servo_us_max": 2500,
-    "servo_deg_range": 180.0
+    "servo_deg_range": 180.0,
+    "servo_direction": -1
   },
   "envelope": {
     "base_x": 180.0,
@@ -54,6 +55,34 @@
     "torque_peak": 6.0,
     "revs_per_gram": 3.0,
     "crank_radius": 45.0
+  },
+  "iced": {
+    "_comment": "Iced-drinks kit. Heights are for the machine without the riser unless they belong to the glass.",
+    "riser": 45.0,
+    "jar_height": 121.0,
+    "jar_diameter": 88.0,
+    "jar_mouth": 76.0,
+    "jar_mass": 320.0,
+    "cap_diameter": 95.0,
+    "cap_height": 12.0,
+    "max_glass_height": 134.0,
+    "frother_diameter": 32.0,
+    "frother_length": 200.0,
+    "frother_shaft": 80.0,
+    "frother_xy": [-6.0, 12.0],
+    "funnel_xy": [0.0, -26.5],
+    "funnel_mouth": 45.0,
+    "bottle_diameter": 67.0,
+    "bottle_cap": 58.0,
+    "bottle_xy": [95.0, 130.0],
+    "bottle_shoulder_z": 250.0,
+    "bottle_tip_z": 185.0,
+    "spout_xy": [28.0, 16.0],
+    "crank_radius": 10.0
+  },
+  "drinks": {
+    "latte": {"dose": 20.0, "water": 140.0, "temp": 95.0, "ice": 160.0, "milk": 130.0, "bottle_fill": 150.0, "pulses": 2},
+    "matcha": {"water": 60.0, "temp": 82.0, "ice": 130.0, "milk": 170.0, "bottle_fill": 190.0, "whisk_seconds": 20.0}
   },
   "water": {
     "kettle_watts": 1500.0,
