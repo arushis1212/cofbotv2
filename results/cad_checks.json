@@ -1,0 +1,278 @@
+{
+  "clashes": [],
+  "parts": [
+    {
+      "fits": true,
+      "part": "base",
+      "size_mm": [
+        180.0,
+        210.0,
+        28.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 215.15
+    },
+    {
+      "fits": true,
+      "part": "base_plate",
+      "size_mm": [
+        173.6,
+        203.6,
+        2.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 69.83
+    },
+    {
+      "fits": true,
+      "part": "drip_collar",
+      "size_mm": [
+        22.0,
+        33.0,
+        5.6
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 1.35
+    },
+    {
+      "fits": true,
+      "part": "cup_platform",
+      "size_mm": [
+        112.0,
+        112.0,
+        18.6
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 40.84
+    },
+    {
+      "fits": true,
+      "part": "column",
+      "size_mm": [
+        90.0,
+        50.0,
+        218.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 212.14
+    },
+    {
+      "fits": true,
+      "part": "back_panel",
+      "size_mm": [
+        84.0,
+        83.3,
+        2.4
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 15.24
+    },
+    {
+      "fits": true,
+      "part": "head",
+      "size_mm": [
+        90.0,
+        76.0,
+        97.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 100.38
+    },
+    {
+      "fits": true,
+      "part": "cap",
+      "size_mm": [
+        90.0,
+        50.0,
+        4.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 17.69
+    },
+    {
+      "fits": true,
+      "part": "dripper_fork",
+      "size_mm": [
+        102.0,
+        126.5,
+        10.5
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 40.68
+    },
+    {
+      "fits": true,
+      "part": "proximal_link",
+      "size_mm": [
+        52.2,
+        41.9,
+        5.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 2.87
+    },
+    {
+      "fits": true,
+      "part": "distal_left",
+      "size_mm": [
+        69.7,
+        60.6,
+        11.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 4.68
+    },
+    {
+      "fits": true,
+      "part": "distal_right",
+      "size_mm": [
+        71.7,
+        62.6,
+        10.6
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 4.66
+    },
+    {
+      "fits": true,
+      "part": "funnel_arm",
+      "size_mm": [
+        61.8,
+        130.0,
+        26.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 17.27
+    },
+    {
+      "fits": true,
+      "part": "pump_cradle",
+      "size_mm": [
+        42.0,
+        44.0,
+        55.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 18.31
+    },
+    {
+      "fits": true,
+      "part": "pinch_valve",
+      "size_mm": [
+        20.0,
+        22.0,
+        14.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 5.1
+    },
+    {
+      "fits": true,
+      "part": "mast",
+      "size_mm": [
+        90.0,
+        50.0,
+        116.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 113.32
+    },
+    {
+      "fits": true,
+      "part": "grinder_clamp",
+      "size_mm": [
+        88.0,
+        94.4,
+        36.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 75.38
+    },
+    {
+      "fits": true,
+      "part": "clamp_cap",
+      "size_mm": [
+        88.0,
+        33.4,
+        18.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 15.55
+    },
+    {
+      "fits": true,
+      "part": "motor_bridge",
+      "size_mm": [
+        58.0,
+        174.0,
+        52.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 113.09
+    },
+    {
+      "fits": true,
+      "part": "crank_fork",
+      "size_mm": [
+        84.0,
+        84.0,
+        22.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 37.73
+    },
+    {
+      "fits": true,
+      "part": "shutter",
+      "size_mm": [
+        80.5,
+        60.5,
+        5.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 8.8
+    },
+    {
+      "fits": true,
+      "part": "shutter_mount",
+      "size_mm": [
+        32.0,
+        51.0,
+        28.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume_cm3": 6.97
+    }
+  ],
+  "poses_checked": [
+    "back",
+    "center",
+    "front",
+    "left",
+    "purge",
+    "right",
+    "transit"
+  ]
+}

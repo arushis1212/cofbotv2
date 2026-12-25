@@ -1,0 +1,41 @@
+{
+  "cases": [
+    {
+      "allow_mpa": 11,
+      "case": "fork_brewing_0.8kg",
+      "elements": 5367,
+      "max_move_mm": 0.46,
+      "part": "dripper_fork",
+      "safety": 5.3,
+      "stress_mpa": 2.09
+    },
+    {
+      "allow_mpa": 22,
+      "case": "fork_pressed_40N",
+      "elements": 5367,
+      "max_move_mm": 2.302,
+      "part": "dripper_fork",
+      "safety": 2.1,
+      "stress_mpa": 10.43
+    },
+    {
+      "allow_mpa": 11,
+      "case": "clamp_grinding_6Nm",
+      "elements": 7749,
+      "max_move_mm": 0.283,
+      "part": "grinder_clamp",
+      "safety": 4.4,
+      "stress_mpa": 2.52
+    },
+    {
+      "allow_mpa": 11,
+      "case": "bridge_grinding_6Nm",
+      "elements": 8696,
+      "max_move_mm": 0.322,
+      "part": "motor_bridge",
+      "safety": 3.5,
+      "stress_mpa": 3.16
+    }
+  ],
+  "note": "Isotropic linear model of solid parts; peak is the 99.9th volume percentile."
+}

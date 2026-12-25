@@ -1,0 +1,78 @@
+{
+  "_comment": "Single source of truth. CAD, simulations and firmware all read this file. Units: mm, g, s, degC, N, unless the key says otherwise. Origin: dripper axis at counter height; x right, y back, z up.",
+  "arm": {
+    "servo_spacing": 36.0,
+    "servo_y": 76.0,
+    "proximal": 48.0,
+    "distal": 74.0,
+    "nozzle_z": 262.0,
+    "link_z": 277.0,
+    "link_width": 14.0,
+    "pour_radius_max": 32.0,
+    "purge_xy": [-84.0, 14.0],
+    "servo_us_min": 500,
+    "servo_us_max": 2500,
+    "servo_deg_range": 180.0
+  },
+  "envelope": {
+    "base_x": 180.0,
+    "base_y_front": -62.0,
+    "base_y_back": 148.0,
+    "base_z": 28.0,
+    "column_x": 90.0,
+    "column_y_front": 95.0,
+    "column_y_back": 145.0,
+    "column_wall": 3.2,
+    "column_top_z": 246.0,
+    "head_top_z": 322.0,
+    "dripper_seat_z": 152.0,
+    "platform_top_z": 36.0,
+    "max_cup_height": 104.0,
+    "bed_limit": 220.0
+  },
+  "load_cell": {
+    "length": 80.0,
+    "section": 12.7,
+    "hole_from_end": 5.0,
+    "hole_pitch": 15.0,
+    "overload_gap": 1.0
+  },
+  "dripper": {
+    "base_diameter": 92.0,
+    "nose_diameter": 58.0,
+    "height": 102.0,
+    "rim_diameter": 116.0,
+    "mass": 130.0,
+    "cone_half_angle_deg": 30.0,
+    "max_bed_water": 230.0
+  },
+  "grinder": {
+    "body_diameter": 52.0,
+    "body_height": 100.0,
+    "outlet_z": 302.0,
+    "torque_design": 3.0,
+    "torque_peak": 6.0,
+    "revs_per_gram": 3.0,
+    "crank_radius": 45.0
+  },
+  "water": {
+    "kettle_watts": 1500.0,
+    "kettle_fill": 700.0,
+    "tube_id": 4.0,
+    "tube_od": 6.0,
+    "tube_length": 1100.0,
+    "pump_free_flow": 32.0,
+    "pump_max_kpa": 103.0,
+    "restrictor_kpa_at_5gps": 34.0,
+    "altitude_m": 0.0
+  },
+  "recipe": {
+    "dose": 20.0,
+    "water": 320.0,
+    "bloom_water": 60.0,
+    "bloom_time": 45.0,
+    "pulses": 3,
+    "flow": 5.0,
+    "target_temp": 95.0
+  }
+}

@@ -1,0 +1,245 @@
+{
+  "boiling_margin_kpa": {
+    "0 m": 14.767,
+    "1000 m": 5.83,
+    "2000 m": 5.053
+  },
+  "duty_for_5gps": 0.51,
+  "hot_parts": {
+    "distal_left": {
+      "asa_ok": true,
+      "material": "ASA",
+      "petg_ok": false,
+      "surface_c": 88.897
+    },
+    "distal_right": {
+      "asa_ok": true,
+      "material": "ASA",
+      "petg_ok": false,
+      "surface_c": 88.897
+    },
+    "dripper_fork": {
+      "asa_ok": true,
+      "material": "ASA",
+      "petg_ok": false,
+      "surface_c": 79.872
+    },
+    "funnel_arm": {
+      "asa_ok": true,
+      "material": "ASA",
+      "petg_ok": false,
+      "surface_c": 88.897
+    },
+    "pinch_valve": {
+      "asa_ok": true,
+      "material": "ASA",
+      "petg_ok": false,
+      "surface_c": 88.897
+    }
+  },
+  "jet_at_5gps": {
+    "breakup_mm": 258.985,
+    "exit_mps": 0.414,
+    "force_gf": 0.709,
+    "impact_diameter_mm": 2.181,
+    "impact_mps": 1.392
+  },
+  "parts": {
+    "back_panel": {
+      "grams": 19.35,
+      "hours": 0.47,
+      "kit": "core",
+      "material": "PETG",
+      "qty": 1
+    },
+    "base": {
+      "grams": 252.59,
+      "hours": 6.139,
+      "kit": "core",
+      "material": "PETG",
+      "qty": 1
+    },
+    "base_plate": {
+      "grams": 88.684,
+      "hours": 2.155,
+      "kit": "core",
+      "material": "PETG",
+      "qty": 1
+    },
+    "cap": {
+      "grams": 19.364,
+      "hours": 0.471,
+      "kit": "core",
+      "material": "PETG",
+      "qty": 1
+    },
+    "clamp_cap": {
+      "grams": 13.226,
+      "hours": 0.321,
+      "kit": "grinder",
+      "material": "PETG",
+      "qty": 1
+    },
+    "column": {
+      "grams": 229.556,
+      "hours": 5.579,
+      "kit": "core",
+      "material": "PETG",
+      "qty": 1
+    },
+    "crank_fork": {
+      "grams": 32.131,
+      "hours": 0.781,
+      "kit": "grinder",
+      "material": "PETG",
+      "qty": 1
+    },
+    "cup_platform": {
+      "grams": 47.251,
+      "hours": 1.148,
+      "kit": "core",
+      "material": "PETG",
+      "qty": 1
+    },
+    "distal_left": {
+      "grams": 4.874,
+      "hours": 0.141,
+      "kit": "core",
+      "material": "ASA",
+      "qty": 1
+    },
+    "distal_right": {
+      "grams": 4.923,
+      "hours": 0.142,
+      "kit": "core",
+      "material": "ASA",
+      "qty": 1
+    },
+    "drip_collar": {
+      "grams": 1.714,
+      "hours": 0.042,
+      "kit": "core",
+      "material": "PETG",
+      "qty": 1
+    },
+    "dripper_fork": {
+      "grams": 27.716,
+      "hours": 0.799,
+      "kit": "core",
+      "material": "ASA",
+      "qty": 1
+    },
+    "funnel_arm": {
+      "grams": 14.358,
+      "hours": 0.414,
+      "kit": "core",
+      "material": "ASA",
+      "qty": 1
+    },
+    "grinder_clamp": {
+      "grams": 58.338,
+      "hours": 1.418,
+      "kit": "grinder",
+      "material": "PETG",
+      "qty": 1
+    },
+    "head": {
+      "grams": 117.928,
+      "hours": 2.866,
+      "kit": "core",
+      "material": "PETG",
+      "qty": 1
+    },
+    "mast": {
+      "grams": 143.625,
+      "hours": 3.49,
+      "kit": "grinder",
+      "material": "PETG",
+      "qty": 1
+    },
+    "motor_bridge": {
+      "grams": 88.7,
+      "hours": 2.156,
+      "kit": "grinder",
+      "material": "PETG",
+      "qty": 1
+    },
+    "pinch_valve": {
+      "grams": 4.273,
+      "hours": 0.123,
+      "kit": "core",
+      "material": "ASA",
+      "qty": 1
+    },
+    "proximal_link": {
+      "grams": 7.284,
+      "hours": 0.177,
+      "kit": "core",
+      "material": "PETG",
+      "qty": 2
+    },
+    "pump_cradle": {
+      "grams": 23.256,
+      "hours": 0.565,
+      "kit": "core",
+      "material": "PETG",
+      "qty": 1
+    },
+    "shutter": {
+      "grams": 9.42,
+      "hours": 0.272,
+      "kit": "grinder",
+      "material": "ASA",
+      "qty": 1
+    },
+    "shutter_mount": {
+      "grams": 7.956,
+      "hours": 0.193,
+      "kit": "grinder",
+      "material": "PETG",
+      "qty": 1
+    }
+  },
+  "print": {
+    "core_ASA_g": 56.143,
+    "core_PETG_g": 806.976,
+    "core_hours": 21.231,
+    "grinder_ASA_g": 9.42,
+    "grinder_PETG_g": 343.977,
+    "grinder_hours": 8.631
+  },
+  "stability_core": {
+    "cg_mm": [
+      -5.431,
+      56.133,
+      72.711
+    ],
+    "height_mm": 326.0,
+    "mass_kg": 2.111,
+    "push_at_top_to_tip_n": 5.372,
+    "tip_angle_deg": 49.311
+  },
+  "stability_full": {
+    "cg_mm": [
+      -3.104,
+      44.389,
+      191.763
+    ],
+    "height_mm": 541.0,
+    "mass_kg": 3.24,
+    "push_at_top_to_tip_n": 5.105,
+    "tip_angle_deg": 24.377
+  },
+  "stability_full_no_sand": {
+    "cg_mm": [
+      -4.298,
+      47.999,
+      260.899
+    ],
+    "height_mm": 541.0,
+    "mass_kg": 2.34,
+    "push_at_top_to_tip_n": 3.637,
+    "tip_angle_deg": 18.185
+  },
+  "tube_loss_c": 0.987
+}

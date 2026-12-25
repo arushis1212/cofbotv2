@@ -1,0 +1,10 @@
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q -n auto"
+
+[tool.ruff]
+line-length = 140
+
+[tool.coverage.run]
+source = ["cofbot"]

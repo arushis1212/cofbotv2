@@ -1,0 +1,20 @@
+{
+  "assumptions": {
+    "deadband_deg": 0.45,
+    "lash_deg": 1.0,
+    "stall_nm": 0.176,
+    "tube_pull_n": 0.3
+  },
+  "spiral_6s": {
+    "max_error_mm": 2.32,
+    "mean_torque_of_stall": 0.092,
+    "rms_error_mm": 1.46,
+    "time_saturated": 0.0014
+  },
+  "transfer_90mm_s": {
+    "max_error_mm": 2.69,
+    "mean_torque_of_stall": 0.086,
+    "rms_error_mm": 1.57,
+    "time_saturated": 0.0111
+  }
+}

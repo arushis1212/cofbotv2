@@ -1,0 +1,15 @@
+{
+  "assumed_servo_error_deg": 1.5,
+  "best": {
+    "distal": 70,
+    "error_mm": 2.009,
+    "max_mu": 126.114,
+    "min_mu": 44.974,
+    "park_clearance": 45.033,
+    "proximal": 48,
+    "servo_spacing": 32,
+    "servo_y": 76,
+    "travel_deg": 146.735
+  },
+  "feasible_designs": 180
+}
