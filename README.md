@@ -54,3 +54,7 @@ The tests compile the real controller and run it against a simulated kitchen, in
 ## Before you trust it
 
 These are still unproven on real hardware: the pump at 95 °C, the plug's 15-second timer, how hard your grinder is to turn, whether the milk valve seals, and how it all tastes. If you build one, please open an issue and say what happened.
+
+## License
+
+[MIT](LICENSE), for everything here: code, CAD, print files and documents. Use it, change it, sell it; just keep the license notice. It comes with no warranty.
